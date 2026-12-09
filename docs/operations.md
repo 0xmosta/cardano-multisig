@@ -9,13 +9,13 @@
 Create a custom-format backup without printing the database connection string:
 
 ```bash
-DATABASE_URL=... BACKUP_PATH=/secure/backups/cardano-multisig.dump npm run db:backup
+DATABASE_URL=... BACKUP_PATH=/secure/backups/cardano-multisig.dump bun run db:backup
 ```
 
 Check archive readability on every backup:
 
 ```bash
-BACKUP_PATH=/secure/backups/cardano-multisig.dump npm run db:backup:verify
+BACKUP_PATH=/secure/backups/cardano-multisig.dump bun run db:backup:verify
 ```
 
 For a full restore drill, provision an isolated database whose name contains `backup`, `restore`, `verify`, or `test`, then run:
@@ -24,7 +24,7 @@ For a full restore drill, provision an isolated database whose name contains `ba
 BACKUP_PATH=/secure/backups/cardano-multisig.dump \
 RESTORE_CHECK_DATABASE_URL=... \
 ALLOW_DESTRUCTIVE_RESTORE_CHECK=1 \
-npm run db:backup:verify
+bun run db:backup:verify
 ```
 
 Never set `RESTORE_CHECK_DATABASE_URL` to production. Schedule the backup and verification commands outside the application container, store archives on encrypted durable storage, and alert on non-zero exit. A daily backup with a weekly isolated restore drill is a sensible baseline; retention depends on the operator's recovery requirements.

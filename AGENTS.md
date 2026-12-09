@@ -32,21 +32,21 @@ These notes are for maintainers and coding agents working on this repository.
 Run these checks after TypeScript or route changes:
 
 ```bash
-npm run typecheck
-npm run build
+bun run typecheck
+bun run build
 ```
 
 For persistence changes:
 
 ```bash
-npm run db:migrate
-npm run smoke:postgres
+bun run db:migrate
+bun run smoke:postgres
 ```
 
 For deployed or locally served routes:
 
 ```bash
-BASE_URL=http://localhost:5173 npm run smoke:app
+BASE_URL=http://localhost:5173 bun run smoke:app
 ```
 
 Signing flows require a real CIP-30 wallet extension or a clearly documented wallet test harness.

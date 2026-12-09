@@ -6,3 +6,6 @@
 # React Router
 /.react-router/
 /build/
+
+# Bun is the package manager: bun.lock is committed, npm lockfiles are not.
+package-lock.json

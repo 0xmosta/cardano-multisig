@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+# The runner executes jobs directly on the host. Nothing from the dependency
+# tree may run there: install, build, typecheck, checks and the app smoke test
+# all run inside throwaway containers. Only `bun audit` runs on the host; it
+# reads bun.lock and installs nothing.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: cardano-multisig-ci:${{ github.run_id }}-${{ github.run_attempt }}
+      NET: cardano-multisig-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      # Same build arguments as the mainnet Dokploy deployment.
+      BUILD_ARGS: --build-arg CARDANO_NETWORK=mainnet --build-arg VITE_CARDANO_NETWORK=mainnet
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install and build (container)
+        run: docker build --pull --target build-env $BUILD_ARGS -t "$IMAGE-build" .
+      - name: Typecheck (container, no network)
+        run: docker run --rm --network none "$IMAGE-build" bun run typecheck
+      - name: CIP-30 and security checks (container, no network)
+        # Both scripts use preprod fixtures and stub every network call.
+        run: |
+          for check in smoke:cip30 smoke:security; do
+            docker run --rm --network none -e CARDANO_NETWORK=preprod -e VITE_CARDANO_NETWORK=preprod "$IMAGE-build" bun run "$check"
+          done
+      - name: Production image (built as Dokploy builds it)
+        run: docker build $BUILD_ARGS -t "$IMAGE" .
+      - name: App smoke test (internal network, throwaway Postgres, dummy secrets)
+        # --internal: the app has no route to the internet, so no provider,
+        # handle or submit call can leave the network.
+        run: |
+          docker network create --internal "$NET"
+          PGPASS="$(openssl rand -hex 16)"
+          DB="postgres://postgres:$PGPASS@$NET-pg:5432/cardano_multisig"
+          docker run -d --name "$NET-pg" --network "$NET" -e POSTGRES_PASSWORD="$PGPASS" -e POSTGRES_DB=cardano_multisig \
+            postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+          for i in $(seq 1 60); do docker exec "$NET-pg" pg_isready -U postgres -d cardano_multisig >/dev/null 2>&1 && break; sleep 1; done
+          docker run --rm --network "$NET" -e DATABASE_URL="$DB" "$IMAGE" node scripts/postgres-migrate.mjs
+          docker run -d --name "$NET-app" --network "$NET" -e DATABASE_URL="$DB" \
+            -e CARDANO_MULTISIG_SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e CARDANO_MULTISIG_PUBLIC_ORIGIN="http://$NET-app:3000" "$IMAGE"
+          docker run --rm --network "$NET" "$IMAGE" node --input-type=module -e "
+            for (let i = 0; i < 60; i++) {
+              try { if ((await fetch('http://$NET-app:3000/api/health')).ok) process.exit(0); } catch {}
+              await new Promise((r) => setTimeout(r, 1000));
+            }
+            process.exit(1);"
+          # Dokploy overrides the image healthcheck with this wget probe.
+          docker exec "$NET-app" wget -q -O /dev/null http://127.0.0.1:3000/api/cardano/provider
+          docker run --rm --network "$NET" -e BASE_URL="http://$NET-app:3000" -v "$PWD/scripts:/smoke:ro" "$IMAGE" node /smoke/smoke-app.mjs
+      - name: App logs
+        if: always()
+        run: docker logs "$NET-app" 2>&1 || true
+      - name: Clean up
+        if: always()
+        run: |
+          docker rm -f "$NET-app" "$NET-pg" >/dev/null 2>&1 || true
+          docker network rm "$NET" >/dev/null 2>&1 || true
+          docker image rm -f "$IMAGE" "$IMAGE-build" >/dev/null 2>&1 || true
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Audit dependencies
+        # Reads bun.lock and queries the advisory database; installs nothing.
+        run: bun audit --audit-level=high

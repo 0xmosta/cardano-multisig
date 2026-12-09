@@ -332,4 +332,4 @@ This part must stay stricter than the current local-only merge in `app/lib/multi
 4. Update `home.tsx` fragment loader to prefer `relay`, then fall back to legacy `invite`.
 5. Update `wallet-detail.tsx` tx cards so relay is primary and manual witness import/export is advanced fallback.
 6. Reuse existing threshold helpers from `app/lib/multisig.ts`; do not duplicate counting logic in UI.
-7. After implementation, verify with `npm run typecheck`, `npm run build`, then preprod CDP QA harness for at least one real relay round-trip.
+7. After implementation, verify with `bun run typecheck`, `bun run build`, then preprod CDP QA harness for at least one real relay round-trip.

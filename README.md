@@ -29,7 +29,7 @@ This app coordinates signatures; it does not replace independent transaction rev
 ## Requirements
 
 - Node.js 22 or newer
-- npm
+- [Bun](https://bun.sh) 1.4 (package manager; the app itself runs on Node.js)
 - A CIP-30 compatible Cardano browser wallet for manual signing flows
 - PostgreSQL for production-like deployments
 - One Cardano provider setup:
@@ -39,9 +39,9 @@ This app coordinates signatures; it does not replace independent transaction rev
 ## Quick start
 
 ```bash
-npm install
+bun install
 cp .env.example .env
-npm run dev
+bun run dev
 ```
 
 Open the local URL printed by React Router, usually `http://localhost:5173`.
@@ -113,19 +113,19 @@ See [.env.example](.env.example) for the full list.
 Apply PostgreSQL migrations:
 
 ```bash
-npm run db:migrate
+bun run db:migrate
 ```
 
 Run the PostgreSQL store smoke test:
 
 ```bash
-npm run smoke:postgres
+bun run smoke:postgres
 ```
 
 Existing file-backed state can be imported with:
 
 ```bash
-npm run db:import-file-store
+bun run db:import-file-store
 ```
 
 See [docs/postgresql-server-state-migration.md](docs/postgresql-server-state-migration.md) for migration details and network guardrails.
@@ -133,15 +133,15 @@ See [docs/postgresql-server-state-migration.md](docs/postgresql-server-state-mig
 ## Verification
 
 ```bash
-npm run typecheck
-npm run build
-npm run smoke:cip30
+bun run typecheck
+bun run build
+bun run smoke:cip30
 ```
 
 Smoke-check a running app:
 
 ```bash
-BASE_URL=http://localhost:5173 npm run smoke:app
+BASE_URL=http://localhost:5173 bun run smoke:app
 ```
 
 The app smoke script checks the main routes, health, favicon, and provider endpoint. The deterministic CIP-30 harness covers the browser-wallet boundary; signing releases should still be checked with a real test-network wallet extension. See [docs/cip30-test-harness.md](docs/cip30-test-harness.md) and [docs/operations.md](docs/operations.md).

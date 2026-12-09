@@ -13,7 +13,7 @@ Development fallback
 
 Apply schema
 ```bash
-npm run db:migrate
+bun run db:migrate
 ```
 
 Import existing file-backed state
@@ -22,7 +22,7 @@ CARDANO_MULTISIG_DATA_DIR=./data/cardano-multisig \
 DATABASE_URL=postgres://postgres:***@127.0.0.1:55432/cardano_multisig \
 CARDANO_MULTISIG_SESSION_SECRET=local-dev-secret \
 CARDANO_NETWORK=preprod \
-npm run db:import-file-store
+bun run db:import-file-store
 ```
 
 Network import guardrails
@@ -38,15 +38,15 @@ DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55432/cardano_multisig \
 CARDANO_MULTISIG_SESSION_SECRET=local-dev-secret \
 CARDANO_NETWORK=preprod \
 VITE_CARDANO_NETWORK=preprod \
-npm run smoke:postgres
+bun run smoke:postgres
 ```
 
 Suggested rollout
 1. Back up the existing `CARDANO_MULTISIG_DATA_DIR` directory.
 2. Provision PostgreSQL and set `DATABASE_URL` / `CARDANO_MULTISIG_SESSION_SECRET`.
-3. Run `npm run db:migrate`.
-4. If migrating existing state, run `npm run db:import-file-store` once.
-5. Run `npm run smoke:postgres`, then `npm run typecheck` and `npm run build`.
+3. Run `bun run db:migrate`.
+4. If migrating existing state, run `bun run db:import-file-store` once.
+5. Run `bun run smoke:postgres`, then `bun run typecheck` and `bun run build`.
 6. Deploy application code. Keep the file-store backup until preprod verification confirms account/session and relay-room continuity.
 
 Notes

@@ -7,15 +7,15 @@ Use this before shipping changes that touch navigation, signing, relay rooms, or
 Run against a local build:
 
 ```bash
-npm run build
-npm run start
-BASE_URL=http://localhost:<port> npm run smoke:app
+bun run build
+bun run start
+BASE_URL=http://localhost:<port> bun run smoke:app
 ```
 
 Run against a deployed environment:
 
 ```bash
-BASE_URL=https://your-domain.example npm run smoke:app
+BASE_URL=https://your-domain.example bun run smoke:app
 ```
 
 The smoke check confirms the home, wallet list, transaction list, favicon, and provider endpoint respond correctly.

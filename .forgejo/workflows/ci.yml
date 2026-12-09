@@ -86,10 +86,14 @@ jobs:
         env:
           DOKPLOY_DEPLOY_URL: ${{ secrets.DOKPLOY_DEPLOY_URL }}
         # Per-app Dokploy deploy hook: it can only redeploy this one app with
-        # its configured image (:main), nothing else.
+        # its configured image (:main), nothing else. Dokploy reports refusals
+        # (wrong source type, branch or image) as 301, which curl -f accepts,
+        # so anything but 200 fails the step explicitly.
         run: |
-          curl -fsS -o /dev/null -w "Dokploy answered %{http_code}\n" -X POST \
-            -H "Content-Type: application/json" -d "{}" "$DOKPLOY_DEPLOY_URL"
+          code="$(curl -sS -o /dev/null -w "%{http_code}" -X POST \
+            -H "Content-Type: application/json" -d "{}" "$DOKPLOY_DEPLOY_URL")"
+          echo "Dokploy answered $code"
+          test "$code" = 200
       - name: App logs
         if: always()
         run: docker logs "$NET-app" 2>&1 || true

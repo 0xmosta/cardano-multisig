@@ -47,7 +47,9 @@ jobs:
           docker run --rm --network none --entrypoint sh "$IMAGE" -c '
             set -e
             test "$(id -u)" != 0 || { echo "runs as root"; exit 1; }
-            s="$(find / -xdev -perm /6000 -type f 2>/dev/null)"
+            # find exits 1 on directories the app user cannot read; only its
+            # output matters here.
+            s="$(find / -xdev -perm /6000 -type f 2>/dev/null || true)"
             test -z "$s" || { echo "setuid/setgid files: $s"; exit 1; }
             for b in npm npx corepack yarn; do
               ! command -v "$b" >/dev/null || { echo "$b present"; exit 1; }

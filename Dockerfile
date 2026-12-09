@@ -36,11 +36,21 @@ ENV PORT=3000
 ENV CARDANO_NETWORK=$CARDANO_NETWORK
 ENV VITE_CARDANO_NETWORK=$VITE_CARDANO_NETWORK
 EXPOSE 3000
+# The runtime needs only node: drop npm, npx, corepack and yarn (and the
+# vulnerabilities they ship) from the final image.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 COPY ./package.json /app/
 COPY ./db /app/db
 COPY ./scripts/postgres-migrate.mjs ./scripts/harden-sensitive-state.mjs ./scripts/healthcheck.mjs /app/scripts/
 COPY --from=production-dependencies-env /app/node_modules /app/node_modules
 COPY --from=build-env /app/build /app/build
 WORKDIR /app
+# App files stay owned by root and read-only for the app user. All state is
+# in Postgres, so the process needs no writable path; CI runs it with a
+# read-only root filesystem, no capabilities and no-new-privileges.
+USER node
 HEALTHCHECK --interval=30s --timeout=6s --start-period=30s --retries=3 CMD ["node", "scripts/healthcheck.mjs"]
-CMD ["npm", "run", "start"]
+# Start the server directly, without the npm wrapper, so it receives SIGTERM
+# on deploys.
+CMD ["node", "node_modules/@react-router/serve/bin.cjs", "./build/server/index.js"]

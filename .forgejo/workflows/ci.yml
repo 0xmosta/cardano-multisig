@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -12,9 +14,14 @@ concurrency:
 # tree may run there: install, build, typecheck, checks and the app smoke test
 # all run inside throwaway containers. Only `bun audit` runs on the host; it
 # reads bun.lock and installs nothing.
+#
+# On a push to main, the exact image that passed every check is pushed to the
+# private Forgejo registry (reachable only on the tailnet) and Dokploy deploys
+# it. Dokploy never builds from source and holds no repository credentials.
 jobs:
   build:
     runs-on: ubuntu-latest
+    needs: audit
     env:
       IMAGE: cardano-multisig-ci:${{ github.run_id }}-${{ github.run_attempt }}
       NET: cardano-multisig-ci-${{ github.run_id }}-${{ github.run_attempt }}
@@ -57,6 +64,32 @@ jobs:
           # Dokploy overrides the image healthcheck with this wget probe.
           docker exec "$NET-app" wget -q -O /dev/null http://127.0.0.1:3000/api/cardano/provider
           docker run --rm --network "$NET" -e BASE_URL="http://$NET-app:3000" -v "$PWD/scripts:/smoke:ro" "$IMAGE" node /smoke/smoke-app.mjs
+      - name: Publish tested image (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          REGISTRY: ultra.tailfce0b5.ts.net:5443
+          REPO: ultra.tailfce0b5.ts.net:5443/0xmosta-images/cardano-multisig
+          REGISTRY_PUSH_TOKEN: ${{ secrets.REGISTRY_PUSH_TOKEN }}
+        # Throwaway Docker config: the push credential never lands in the
+        # runner user's ~/.docker and is removed when the step ends.
+        run: |
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf %s "$REGISTRY_PUSH_TOKEN" | docker login "$REGISTRY" -u 0xmosta --password-stdin
+          docker tag "$IMAGE" "$REPO:$GITHUB_SHA"
+          docker tag "$IMAGE" "$REPO:main"
+          docker push "$REPO:$GITHUB_SHA"
+          docker push "$REPO:main"
+          docker logout "$REGISTRY"
+      - name: Deploy (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          DOKPLOY_DEPLOY_URL: ${{ secrets.DOKPLOY_DEPLOY_URL }}
+        # Per-app Dokploy deploy hook: it can only redeploy this one app with
+        # its configured image (:main), nothing else.
+        run: |
+          curl -fsS -o /dev/null -w "Dokploy answered %{http_code}\n" -X POST \
+            -H "Content-Type: application/json" -d "{}" "$DOKPLOY_DEPLOY_URL"
       - name: App logs
         if: always()
         run: docker logs "$NET-app" 2>&1 || true
@@ -66,6 +99,8 @@ jobs:
           docker rm -f "$NET-app" "$NET-pg" >/dev/null 2>&1 || true
           docker network rm "$NET" >/dev/null 2>&1 || true
           docker image rm -f "$IMAGE" "$IMAGE-build" >/dev/null 2>&1 || true
+          REPO=ultra.tailfce0b5.ts.net:5443/0xmosta-images/cardano-multisig
+          docker image rm "$REPO:$GITHUB_SHA" "$REPO:main" >/dev/null 2>&1 || true
 
   audit:
     runs-on: ubuntu-latest
